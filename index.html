@@ -542,6 +542,9 @@
 
 <script>
     const GOOGLE_SHEET_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx6GF11sBSEk-pi--l-SmKoaGNZ7NvpaL7p5qot_r3Yxk36kzlRJiXKyAWiYpGbg0BM/exec';
+    // ✅ glenviewflorist@gmail.com 계정으로 실행되는 별도 배포 — 배송 확인 이메일 발송 전용
+    //    (실제로 glenviewflorist@gmail.com에서 보낸 것으로 표시되도록)
+    const GLENVIEWFLORIST_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynV7cON78iPLTUTYG663QTiDzKaI-QtPq5Dj2RmeSFtMGin-wO13v6xJOqdw4B10ZR/exec';
 
     // ── 요소 ──────────────────────────────────────────
     const form                    = document.getElementById('orderForm');
@@ -1217,7 +1220,7 @@
             dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
         try {
-            const response = await fetch(GOOGLE_SHEET_APPS_SCRIPT_URL, {
+            const response = await fetch(GLENVIEWFLORIST_SCRIPT_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({ action: 'sendDeliveryEmail', email: email, deliveryDateTime: formatted, message: message })
