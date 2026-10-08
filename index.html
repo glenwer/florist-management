@@ -151,6 +151,8 @@
 
             /* 그리드 리셋 */
             .grid { display: block !important; }
+            /* ✅ .grid 리셋이 .print-hidden보다 뒤에 있어서 덮어쓰는 것을 방지 */
+            .grid.print-hidden { display: none !important; }
 
             /* ── 프린트 전용 2컬럼 컨테이너 ── */
             #printInfoContainer {
@@ -202,11 +204,23 @@
                 min-height: 40px !important;
             }
 
-            #productDetails, #specialInstructions {
+            /* ── 상품 내용 / 특별 지시사항 전용 박스 (여러 줄이어도 전부 출력되도록) ── */
+            #printProductBox {
+                display: block !important;
                 border: 1.5px solid #000 !important;
-                padding: 6px 8px !important;
+                padding: 8px 10px 10px 10px !important;
+                margin-bottom: 10px !important;
+                page-break-inside: avoid !important;
+            }
+            #printProductBox .print-box-title:not(:first-child) {
+                margin-top: 10px !important;
+            }
+            #p_productDetails, #p_specialInstructions {
                 min-height: 30px !important;
                 font-size: 10.5pt !important;
+                white-space: pre-wrap !important;
+                word-break: break-word !important;
+                height: auto !important;
             }
 
             #productAmount, #deliveryFee {
@@ -477,9 +491,17 @@
                 <div class="input-field" id="p_messageCard"></div>
             </div>
 
+            <!-- ✅ 상품 내용 / 특별 지시사항 프린트 전용 박스 (화면에서는 숨김) -->
+            <div id="printProductBox" style="display:none;">
+                <div class="print-box-title">Product Details</div>
+                <div class="input-field" id="p_productDetails"></div>
+                <div class="print-box-title">Special Instructions</div>
+                <div class="input-field" id="p_specialInstructions"></div>
+            </div>
+
             <!-- 상품 & 금액 -->
             <div class="mb-6 pt-1">
-                <div class="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4 print-hidden">
                     <div>
                         <label for="productDetails" class="block text-sm font-bold text-gray-700 mb-1">Product Details *</label>
                         <textarea id="productDetails" name="상품 내용" rows="1" required class="input-field"></textarea>
@@ -1045,6 +1067,9 @@
         document.getElementById('p_recipientAddress').textContent = document.getElementById('recipientAddress').value;
         document.getElementById('p_recipientPhone').textContent   = document.getElementById('recipientPhone').value;
         document.getElementById('p_messageCard').textContent      = document.getElementById('messageCard').value;
+        // ✅ textarea는 프린트 시 보이는 줄만 출력되므로, 여러 줄이 모두 나오도록 별도 박스로 복사
+        document.getElementById('p_productDetails').textContent      = document.getElementById('productDetails').value;
+        document.getElementById('p_specialInstructions').textContent = document.getElementById('specialInstructions').value;
     });
 
     // ── 손님과 동일 체크박스 ─────────────────────────────
