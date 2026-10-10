@@ -340,6 +340,11 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     New
                 </button>
+                <button type="button" id="copyOrderButton" onclick="handleCopyOrderButton()"
+                    class="text-sm px-3 py-1 bg-emerald-600 text-white rounded-lg shadow transition hover:bg-emerald-700 flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    Copy Order
+                </button>
                 <button type="button" id="updateButton" onclick="handleFindAndUpdateButton()"
                     class="text-sm px-3 py-1 bg-blue-500 text-white rounded-lg shadow transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-600 flex items-center gap-1">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
@@ -674,6 +679,41 @@
         clearAllFormFields();
         customerNameInput.focus();
         showMessage('✨ New order entry mode.', 'bg-red-50 text-red-700');
+    }
+
+    // ✅ Copy Order: 검색으로 불러온 기존 주문의 내용을 그대로 두고, "새 주문" 초안으로 전환
+    //    (수정 후 Save Order를 누르면 기존 주문을 덮어쓰지 않고 새 행으로 등록됨)
+    function handleCopyOrderButton() {
+        if (!recordIdentifierHiddenInput.value) {
+            showMessage('⚠️ No order loaded to copy. Please search for an order first.', 'bg-yellow-100 text-yellow-800');
+            return;
+        }
+
+        // 기존 레코드와의 연결 해제 → 저장 시 update가 아닌 register(새 주문)로 처리됨
+        recordIdentifierHiddenInput.value = '';
+        document.getElementById('originalOrderDateHidden').value = '';
+
+        // 새 주문이므로 주문 일자/배달 일자는 오늘로 (지난 배달 일자가 그대로 남지 않도록)
+        orderDateInput.value    = todayStr();
+        deliveryDateInput.value = todayStr();
+
+        // 마스킹된 카드번호가 새 주문에 저장되지 않도록 비우고 다시 입력받음
+        const cardInput = document.getElementById('creditCardNumber');
+        cardInput.value = '';
+        cardInput.readOnly = false;
+        document.getElementById('revealCardBtn').classList.add('hidden');
+
+        // 텍스 비율은 오늘 기준 기본값으로 다시 설정 (복사한 주문 당시 비율이 아니라)
+        taxRateConfigInput.value = getDefaultTaxRate();
+        calculateTotal();
+
+        // 불러온 기존 기록 표시(파란 글씨, Phone/Online 배지) 해제 — 이제 새 주문 초안
+        form.classList.remove('data-loaded');
+        const badge = document.getElementById('orderSourceBadge');
+        badge.classList.add('hidden');
+        badge.classList.remove('source-phone', 'source-online');
+
+        showMessage('📋 Order copied. Edit as needed, then click "Save Order" to save it as a new order. (Please enter the card number again.)', 'bg-blue-100 text-blue-800');
     }
 
     // ── 모달 ─────────────────────────────────────────
