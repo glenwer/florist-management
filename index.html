@@ -284,7 +284,7 @@
                 <h2 id="cardPasswordModalTitle" class="text-base font-bold text-gray-800">Enter Password</h2>
                 <button onclick="closeCardPasswordModal()" class="text-gray-400 hover:text-gray-700 text-xl leading-none">&times;</button>
             </div>
-            <p class="text-xs text-gray-500 mb-3">Enter the password to view the full card number.</p>
+            <p id="cardPasswordDesc" class="text-xs text-gray-500 mb-3">Enter the password to view the full card number.</p>
             <input type="password" id="cardPasswordInput" class="input-field text-center tracking-[0.5em]" autocomplete="off"
                 placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]*">
             <p id="cardPasswordError" class="hidden text-xs text-red-600 mt-2"></p>
@@ -649,8 +649,16 @@
         return new Date() >= cutoverDate ? 11 : 10.75;
     }
 
+    // ✅ Copy Order 후, 원본 주문의 카드번호를 암호로 불러올 때 쓰는 원본 주문 키 (이름|||주문일자)
+    //    (복사하면 기존 주문과의 연결이 끊어지므로, 카드 조회용으로만 따로 기억해둠)
+    let copySourceKey = '';
+    function getCardRevealKey() {
+        return recordIdentifierHiddenInput.value || copySourceKey;
+    }
+
     // ── 폼 초기화 (New 버튼 전용) ─────────────────────
     function clearAllFormFields() {
+        copySourceKey = '';
         form.reset();
         orderDateInput.value    = todayStr();
         deliveryDateInput.value = todayStr();
@@ -684,7 +692,8 @@
     // ✅ Copy Order: 검색으로 불러온 기존 주문의 내용을 그대로 두고, "새 주문" 초안으로 전환
     //    (수정 후 Save Order를 누르면 기존 주문을 덮어쓰지 않고 새 행으로 등록됨)
     function handleCopyOrderButton() {
-        if (!recordIdentifierHiddenInput.value) {
+        const sourceKey = recordIdentifierHiddenInput.value;
+        if (!sourceKey) {
             showMessage('⚠️ No order loaded to copy. Please search for an order first.', 'bg-yellow-100 text-yellow-800');
             return;
         }
@@ -697,11 +706,24 @@
         orderDateInput.value    = todayStr();
         deliveryDateInput.value = todayStr();
 
-        // 마스킹된 카드번호가 새 주문에 저장되지 않도록 비우고 다시 입력받음
+        // ✅ 카드번호 처리
+        //  - 가려진 값(XXXX-...): 그대로 저장되면 안 되므로 비우고, 암호를 입력하면 원본 주문에서 전체 번호를 불러옴
+        //  - 이미 전체가 보이는 값(직접 입력했거나 암호로 열어둔 상태): 그대로 유지
+        //  - 비어 있음(카드 정보 없는 주문): 그대로 둠
         const cardInput = document.getElementById('creditCardNumber');
-        cardInput.value = '';
+        const revealBtn = document.getElementById('revealCardBtn');
+        const cardValue = cardInput.value.trim();
+        let needPassword = false;
+        copySourceKey = '';
         cardInput.readOnly = false;
-        document.getElementById('revealCardBtn').classList.add('hidden');
+        if (cardValue !== '' && cardValue.indexOf('X') !== -1) {
+            cardInput.value = '';
+            copySourceKey = sourceKey;          // 카드 조회용으로 원본 주문 키를 기억
+            revealBtn.classList.remove('hidden'); // 암호창을 닫았어도 나중에 다시 불러올 수 있게
+            needPassword = true;
+        } else {
+            revealBtn.classList.add('hidden');
+        }
 
         // 텍스 비율은 오늘 기준 기본값으로 다시 설정 (복사한 주문 당시 비율이 아니라)
         taxRateConfigInput.value = getDefaultTaxRate();
@@ -713,7 +735,12 @@
         badge.classList.add('hidden');
         badge.classList.remove('source-phone', 'source-online');
 
-        showMessage('📋 Order copied. Edit as needed, then click "Save Order" to save it as a new order. (Please enter the card number again.)', 'bg-blue-100 text-blue-800');
+        if (needPassword) {
+            showMessage('📋 Order copied. Enter the password to bring over the card number.', 'bg-blue-100 text-blue-800');
+            openCardPasswordModal();
+        } else {
+            showMessage('📋 Order copied. Edit as needed, then click "Save Order" to save it as a new order.', 'bg-blue-100 text-blue-800');
+        }
     }
 
     // ── 모달 ─────────────────────────────────────────
@@ -819,6 +846,7 @@
 
     // ── 폼 채우기 ─────────────────────────────────────
     function populateForm(data) {
+        copySourceKey = ''; // 다른 주문을 불러오면 이전 복사 원본은 잊음
         formFields.forEach(field => {
             if (data[field.name] !== undefined) {
                 let value = data[field.name];
@@ -857,10 +885,15 @@
 
     // ── 카드번호 전체 보기 (드롭다운 모달로 비밀번호 입력 → 서버에서 실제 값 조회) ──
     function openCardPasswordModal() {
-        if (!recordIdentifierHiddenInput.value) {
+        if (!getCardRevealKey()) {
             showMessage('⚠️ Please search for a customer first.', 'bg-yellow-100 text-yellow-800');
             return;
         }
+        // 복사한 새 주문 초안에서 열었는지(원본 주문의 카드번호를 가져오는 경우) 구분
+        const forCopy = !recordIdentifierHiddenInput.value && !!copySourceKey;
+        document.getElementById('cardPasswordDesc').textContent = forCopy
+            ? "Enter the password to bring the original order's card number into this new order."
+            : 'Enter the password to view the full card number.';
         cardPasswordInput.value = '';
         cardPasswordError.classList.add('hidden');
         cardPasswordModal.classList.add('open');
@@ -884,6 +917,7 @@
     async function submitCardPassword() {
         const password = cardPasswordInput.value;
         cardPasswordError.classList.add('hidden');
+        const forCopy = !recordIdentifierHiddenInput.value && !!copySourceKey;
 
         try {
             const response = await fetch(GOOGLE_SHEET_APPS_SCRIPT_URL, {
@@ -891,7 +925,7 @@
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({
                     action: 'revealCard',
-                    searchKey: recordIdentifierHiddenInput.value,
+                    searchKey: getCardRevealKey(),
                     password: password
                 })
             });
@@ -903,7 +937,14 @@
                 cardInput.value = result.cardNumber;
                 cardInput.readOnly = false; // 필요하면 바로 수정도 가능하게 잠금 해제
                 closeCardPasswordModal();
-                showMessage('🔓 Full card number displayed.', 'bg-green-100 text-green-800');
+                if (forCopy) {
+                    // 복사한 새 주문에 카드번호를 가져왔으므로 더 이상 원본 조회가 필요 없음
+                    copySourceKey = '';
+                    document.getElementById('revealCardBtn').classList.add('hidden');
+                    showMessage('🔓 Card number brought over. Edit it if needed, or save as is.', 'bg-green-100 text-green-800');
+                } else {
+                    showMessage('🔓 Full card number displayed.', 'bg-green-100 text-green-800');
+                }
             } else {
                 cardPasswordError.textContent = result.message || 'Incorrect password.';
                 cardPasswordError.classList.remove('hidden');
@@ -919,6 +960,23 @@
     // ✅ 카드번호 등 민감 정보가 더 이상 URL 쿼리스트링에 노출되지 않음
     // ✅ 저장 요청이 실패로 보일 때, 실제로는 서버에 저장됐을 수 있으므로(Apps Script 리다이렉트 특성)
     //    이름+주문일자로 재검색해서 진짜 저장됐는지 확인
+    // ✅ 저장 성공 후 처리
+    //  - 새 주문 등록: 입력창을 비우지 않고 저장한 내용을 그대로 보여줌 (확인/프린트용).
+    //    같은 화면에서 Save를 또 눌러도 중복 등록되지 않도록, 방금 저장한 주문을 "불러온 주문"처럼 연결해둠
+    //    (이후 수정 후 Save → 새 행이 아니라 그 주문이 수정됨). 다음 주문은 New 버튼으로 시작.
+    //  - 수정(update): 기존처럼 입력창 초기화
+    function afterSuccessfulSave(isUpdate, data) {
+        if (isUpdate) {
+            clearAllFormFields();
+            return;
+        }
+        recordIdentifierHiddenInput.value = `${data['손님 이름']}|||${data['주문 일자']}`;
+        document.getElementById('originalOrderDateHidden').value = data['주문 일자'];
+        // Copy Order 중 카드번호를 아직 안 불러왔더라도, 저장 후에는 원본 조회 대상이 아님
+        copySourceKey = '';
+        document.getElementById('revealCardBtn').classList.add('hidden');
+    }
+
     async function verifyOrderSaved(data) {
         try {
             const name = data['손님 이름'];
@@ -977,12 +1035,10 @@
 
             if (result.result === 'success') {
                 showMessage(
-                    isUpdate ? '✅ Updated in the sheet.' : '✅ Saved to the sheet.',
+                    isUpdate ? '✅ Updated in the sheet.' : '✅ Saved to the sheet. Click New for the next order.',
                     'bg-green-100 text-green-800'
                 );
-                // ✅ 등록/수정 성공 후 폼을 초기화하여 다음 손님 정보와 섞이거나
-                //    같은 내용을 실수로 중복 등록하는 것을 방지
-                clearAllFormFields();
+                afterSuccessfulSave(isUpdate, data);
             } else {
                 showMessage(`❌ Failed: ${result.message}`, 'bg-red-100 text-red-800');
             }
@@ -994,10 +1050,10 @@
             const reallySaved = await verifyOrderSaved(data);
             if (reallySaved) {
                 showMessage(
-                    isUpdate ? '✅ Updated in the sheet (confirmed).' : '✅ Saved to the sheet (confirmed).',
+                    isUpdate ? '✅ Updated in the sheet (confirmed).' : '✅ Saved to the sheet (confirmed). Click New for the next order.',
                     'bg-green-100 text-green-800'
                 );
-                clearAllFormFields();
+                afterSuccessfulSave(isUpdate, data);
             } else {
                 showMessage(`❌ ${isUpdate ? 'Update' : 'Save'} failed. Network or Apps Script error.`, 'bg-red-100 text-red-800');
             }
