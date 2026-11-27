@@ -1325,19 +1325,26 @@
             orders.forEach(o => knownOrderKeys.add(o.key));
             newOnes.forEach(o => recentlyNewKeys.add(o.key));
             pendingOrders = orders;
+            if (newOnes.length > 0) alertMinimized = false; // 새 주문이 오면 최소화돼 있어도 다시 펼침
+
+            // ✅ 창을 먼저 그린 뒤에 소리/브라우저 알림 (알림에서 오류가 나도 창은 항상 보이도록)
+            renderNewOrderAlertList();
 
             if (newOnes.length > 0) {
-                alertMinimized = false; // 새 주문이 오면 최소화돼 있어도 다시 펼침
                 // ✅ Online/Phone 주문이 섞여 있으면 각각의 알림음을 모두 재생
                 if (newOnes.some(o => o['주문 출처'] === 'Online')) playOnlineOrderSound();
                 if (newOnes.some(o => o['주문 출처'] !== 'Online')) playPhoneOrderSound();
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('🔔 New Order — Glenview Florist', {
-                        body: newOnes.map(o => `${o['손님 이름']} — ${o['상품 내용']}`).join('\n')
-                    });
+                try {
+                    if ('Notification' in window && Notification.permission === 'granted') {
+                        new Notification('🔔 New Order — Glenview Florist', {
+                            body: newOnes.map(o => `${o['손님 이름']} — ${o['상품 내용']}`).join('\n')
+                        });
+                    }
+                } catch (e) {
+                    // 일부 태블릿/휴대폰 브라우저는 이 방식의 알림을 지원하지 않음 — 창과 소리로 충분
+                    console.warn('Browser notification not available:', e);
                 }
             }
-            renderNewOrderAlertList();
         } catch (err) {
             console.error('pollNewOrders error:', err);
         } finally {
