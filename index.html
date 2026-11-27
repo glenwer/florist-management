@@ -1281,7 +1281,7 @@
         }).join('');
     }
 
-    // ✅ 배송 확인: 시트의 '특별 지시사항'에 "완료 시간 : 03:42 PM"을 저장하고 목록에서 지움
+    // ✅ 배송 확인: 시트의 '특별 지시사항'에 "Delivered Time : 03:42 PM"을 저장하고 목록에서 지움
     async function confirmDelivery(key, btn) {
         const order = pendingOrders.find(o => o.key === key);
         if (!order) return;
@@ -1299,7 +1299,7 @@
             pendingOrders = pendingOrders.filter(o => o.key !== key);
             recentlyNewKeys.delete(key);
             renderNewOrderAlertList();
-            showMessage(`✅ Confirmed — ${order['손님 이름'] || ''} · 완료 시간 : ${result.time}`, 'bg-green-100 text-green-800');
+            showMessage(`✅ Confirmed — ${order['손님 이름'] || ''} · Delivered Time : ${result.time}`, 'bg-green-100 text-green-800');
         } catch (err) {
             console.error('confirmDelivery error:', err);
             showMessage(`❌ Confirm failed: ${err.message}`, 'bg-red-100 text-red-800');
