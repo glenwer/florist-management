@@ -107,10 +107,10 @@
         .new-order-item .confirm-btn {
             margin-top: 6px; width: 100%;
             padding: 6px 8px; border-radius: 6px;
-            background: #16a34a; color: #fff; font-weight: 700; font-size: 0.8rem;
-            border: none; cursor: pointer;
+            background: #D9F99D; color: #365314; font-weight: 700; font-size: 0.8rem;
+            border: 1px solid #A3E635; cursor: pointer;
         }
-        .new-order-item .confirm-btn:hover { background: #15803d; }
+        .new-order-item .confirm-btn:hover { background: #BEF264; }
         .new-order-item .confirm-btn:disabled { opacity: .6; cursor: wait; }
         .title-3d {
             color: #dc2626;
@@ -346,7 +346,7 @@
             <div class="bg-white border-2 border-blue-500 rounded-xl shadow-2xl p-4">
                 <div class="flex justify-between items-center mb-2">
                     <span class="text-sm font-extrabold text-blue-700">🔔 Orders to Deliver <span id="newOrderAlertCount"></span></span>
-                    <button onclick="minimizeNewOrderAlert()" title="Minimize (orders stay until 배송 확인)" class="text-gray-400 hover:text-gray-700 text-lg leading-none">&minus;</button>
+                    <button onclick="minimizeNewOrderAlert()" title="Minimize (orders stay until Confirm)" class="text-gray-400 hover:text-gray-700 text-lg leading-none">&minus;</button>
                 </div>
                 <div id="newOrderAlertList" class="flex flex-col gap-2 max-h-[70vh] overflow-y-auto"></div>
             </div>
@@ -1276,7 +1276,7 @@
                 <div class="meta">${isOnline ? '🌐 Online' : '📞 Phone'} &nbsp;|&nbsp; ${o['총액'] ? '$' + escapeHtml(o['총액']) : ''}</div>
                 <div class="meta">📅 ${escapeHtml(formatDateMMDDYYYY(o['배달 일자'])) || '-'}</div>
                 <div class="meta">📍 ${o['받는 사람 이름'] ? escapeHtml(o['받는 사람 이름']) + ' · ' : ''}${escapeHtml(o['받는 사람 주소']) || '-'}</div>
-                <button type="button" class="confirm-btn" data-key="${escapeHtml(o.key)}" onclick="confirmDelivery(this.dataset.key, this)">✅ 배송 확인</button>
+                <button type="button" class="confirm-btn" data-key="${escapeHtml(o.key)}" onclick="confirmDelivery(this.dataset.key, this)">Confirm</button>
             </div>`;
         }).join('');
     }
@@ -1299,11 +1299,11 @@
             pendingOrders = pendingOrders.filter(o => o.key !== key);
             recentlyNewKeys.delete(key);
             renderNewOrderAlertList();
-            showMessage(`✅ 배송 확인 — ${order['손님 이름'] || ''} · 완료 시간 : ${result.time}`, 'bg-green-100 text-green-800');
+            showMessage(`✅ Confirmed — ${order['손님 이름'] || ''} · 완료 시간 : ${result.time}`, 'bg-green-100 text-green-800');
         } catch (err) {
             console.error('confirmDelivery error:', err);
-            showMessage(`❌ 배송 확인 저장 실패: ${err.message}`, 'bg-red-100 text-red-800');
-            if (btn) { btn.disabled = false; btn.textContent = '✅ 배송 확인'; }
+            showMessage(`❌ Confirm failed: ${err.message}`, 'bg-red-100 text-red-800');
+            if (btn) { btn.disabled = false; btn.textContent = 'Confirm'; }
         }
     }
 
