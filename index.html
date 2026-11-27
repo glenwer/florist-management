@@ -103,6 +103,15 @@
         }
         .new-order-item .name { font-weight: 700; color: #1e3a8a; }
         .new-order-item .meta { color: #475569; margin-top: 2px; }
+        .new-order-item.is-new { border-color: #f59e0b; background: #fffbeb; }
+        .new-order-item .confirm-btn {
+            margin-top: 6px; width: 100%;
+            padding: 6px 8px; border-radius: 6px;
+            background: #16a34a; color: #fff; font-weight: 700; font-size: 0.8rem;
+            border: none; cursor: pointer;
+        }
+        .new-order-item .confirm-btn:hover { background: #15803d; }
+        .new-order-item .confirm-btn:disabled { opacity: .6; cursor: wait; }
         .title-3d {
             color: #dc2626;
             text-shadow: 1px 1px 0 #fff, 2px 2px 0 #e5e5e5, 3px 3px 0 #d4d4d4, 4px 4px 6px rgba(0,0,0,0.3);
@@ -297,34 +306,6 @@
         </div>
     </div>
 
-    <!-- ══════════════ 온라인 주문 배송 확인 이메일 모달 ══════════════ -->
-    <div id="deliveryEmailModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deliveryEmailModalTitle">
-        <div class="modal-box">
-            <div class="flex justify-between items-center mb-4">
-                <h2 id="deliveryEmailModalTitle" class="text-base font-bold text-gray-800">Confirm Completed Delivery</h2>
-                <button onclick="cancelDeliveryEmailModal()" class="text-gray-400 hover:text-gray-700 text-xl leading-none">&times;</button>
-            </div>
-            <p class="text-xs text-gray-500 mb-3">Enter the recipient's email and the date/time the delivery was completed. A confirmation email (with our Google review link) will be sent automatically.</p>
-
-            <label class="block text-xs font-bold text-gray-600 mb-1">Email Address</label>
-            <input type="email" id="deliveryEmailInput" class="input-field mb-3" autocomplete="off" placeholder="recipient@example.com">
-
-            <label class="block text-xs font-bold text-gray-600 mb-1">Delivered On (Date & Time)</label>
-            <input type="datetime-local" id="deliveryDateTimeInput" class="input-field">
-
-            <label class="block text-xs font-bold text-gray-600 mb-1 mt-3">Short Message (optional)</label>
-            <input type="text" id="deliveryMessageInput" class="input-field" placeholder="e.g. Thank you for your order!" maxlength="200">
-
-            <p id="deliveryEmailError" class="hidden text-xs text-red-600 mt-2"></p>
-            <div class="flex gap-2 justify-end mt-4">
-                <button type="button" onclick="cancelDeliveryEmailModal()"
-                    class="text-sm px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition">Cancel</button>
-                <button type="button" onclick="submitDeliveryEmail()"
-                    class="text-sm px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition">Send</button>
-            </div>
-        </div>
-    </div>
-
     <div class="max-w-4xl mx-auto bg-white shadow-2xl rounded-xl p-6 sm:p-10">
 
         <!-- 타이틀 -->
@@ -359,15 +340,22 @@
         </div>
 
         <!-- ══════════════ 신규 주문 알림 배너 ══════════════ -->
+        <!-- 배송 확인 버튼을 누르기 전까지 계속 보이는 주문 목록 (최신 주문이 맨 위).
+             앱을 닫았다 열어도 시트 기준으로 다시 불러옵니다. -->
         <div id="newOrderAlert" class="hidden fixed top-4 right-4 z-[200] w-80 print-hidden">
             <div class="bg-white border-2 border-blue-500 rounded-xl shadow-2xl p-4">
                 <div class="flex justify-between items-center mb-2">
-                    <span class="text-sm font-extrabold text-blue-700">🔔 New Order Received</span>
-                    <button onclick="dismissNewOrderAlert()" class="text-gray-400 hover:text-gray-700 text-lg leading-none">&times;</button>
+                    <span class="text-sm font-extrabold text-blue-700">🔔 Orders to Deliver <span id="newOrderAlertCount"></span></span>
+                    <button onclick="minimizeNewOrderAlert()" title="Minimize (orders stay until 배송 확인)" class="text-gray-400 hover:text-gray-700 text-lg leading-none">&minus;</button>
                 </div>
-                <div id="newOrderAlertList" class="flex flex-col gap-2 max-h-64 overflow-y-auto"></div>
+                <div id="newOrderAlertList" class="flex flex-col gap-2 max-h-[70vh] overflow-y-auto"></div>
             </div>
         </div>
+        <!-- 최소화했을 때 보이는 작은 버튼 -->
+        <button type="button" id="newOrderAlertPill" onclick="restoreNewOrderAlert()"
+            class="hidden fixed top-4 right-4 z-[200] print-hidden bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-3 py-2 rounded-full shadow-xl">
+            🔔 <span id="newOrderAlertPillCount">0</span>
+        </button>
 
         <form id="orderForm">
 
@@ -572,6 +560,9 @@
     // ✅ glenviewflorist@gmail.com 계정으로 실행되는 별도 배포 — 배송 확인 이메일 발송 전용
     //    (실제로 glenviewflorist@gmail.com에서 보낸 것으로 표시되도록)
     const GLENVIEWFLORIST_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynV7cON78iPLTUTYG663QTiDzKaI-QtPq5Dj2RmeSFtMGin-wO13v6xJOqdw4B10ZR/exec';
+    // ✅ 주문 알림창(getPendingOrders / confirmDelivery)은 최신 코드가 배포된 이 주소를 사용
+    //    (Blossom Route도 같은 주소를 씀)
+    const ALERTS_SCRIPT_URL = GLENVIEWFLORIST_SCRIPT_URL;
 
     // ── 요소 ──────────────────────────────────────────
     const form                    = document.getElementById('orderForm');
@@ -777,9 +768,6 @@
     // 배경 클릭으로 모달 닫기
     searchModal.addEventListener('click', e => { if (e.target === searchModal) closeModal(); });
     cardPasswordModal.addEventListener('click', e => { if (e.target === cardPasswordModal) closeCardPasswordModal(); });
-    document.getElementById('deliveryEmailModal').addEventListener('click', e => {
-        if (e.target.id === 'deliveryEmailModal') cancelDeliveryEmailModal();
-    });
 
     // ── 검색 (부분 이름 포함, 다중 결과 지원) ──────────
     // ✅ 검색은 이름만 넘어가는 GET이라 민감 정보 노출 문제 없음 — 그대로 유지
@@ -1193,8 +1181,13 @@
     // ══════════════════════════════════════════════════════════
     // 신규 주문 알림 (30초마다 서버 확인 — 주로 Teleflora 자동 임포트 감지용)
     // ══════════════════════════════════════════════════════════
-    let lastKnownOrderTimestamp = ''; // 아직 기준 시각을 모름 (최초 1회 조회로 설정됨)
-    let isPollingNewOrders = false; // ✅ 이전 폴링이 끝나기 전에 다음 폴링이 겹쳐 실행되는 것 방지
+    // ✅ 배송 확인을 누르기 전까지 알림창에 남는 주문 목록 — 시트가 기준이라
+    //    앱을 닫았다 열거나 다른 컴퓨터에서 열어도 똑같이 보입니다.
+    let pendingOrders = [];          // 서버가 보내준 미확인 주문 (최신이 맨 위)
+    let knownOrderKeys = null;       // 지금까지 본 주문 key (null = 아직 첫 조회 전)
+    let recentlyNewKeys = new Set(); // 이번 실행 중 새로 들어온 주문 (강조 표시용)
+    let alertMinimized = false;      // 사용자가 '−'로 최소화했는지
+    let isPollingNewOrders = false;  // ✅ 이전 폴링이 끝나기 전에 다음 폴링이 겹쳐 실행되는 것 방지
 
     function requestNotificationPermission() {
         if ('Notification' in window && Notification.permission === 'default') {
@@ -1231,11 +1224,6 @@
         playTones([{ freq: 520, t: 0 }, { freq: 520, t: 0.18 }]);
     }
 
-    function dismissNewOrderAlert() {
-        document.getElementById('newOrderAlert').classList.add('hidden');
-        currentAlertOrders = [];
-    }
-
     // ✅ 배달 일자를 mm-dd-yyyy 형식으로 변환 (서버는 yyyy-MM-dd 형식으로 보냄)
     function formatDateMMDDYYYY(dateStr) {
         if (!dateStr) return '';
@@ -1245,155 +1233,111 @@
         return `${m}-${d}-${y}`;
     }
 
-    let currentAlertOrders = []; // 지금 배너에 표시 중인 주문 목록 (클릭으로 하나씩 제거됨)
+    function escapeHtml(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
 
-    function showNewOrderAlert(orders) {
-        // ✅ 기존에 표시 중이던(아직 확인/취소 안 한) 주문은 그대로 두고, 새 주문만 추가
-        currentAlertOrders = currentAlertOrders.concat(orders);
+    function minimizeNewOrderAlert() {
+        alertMinimized = true;
         renderNewOrderAlertList();
-        document.getElementById('newOrderAlert').classList.remove('hidden');
+    }
+
+    function restoreNewOrderAlert() {
+        alertMinimized = false;
+        renderNewOrderAlertList();
     }
 
     function renderNewOrderAlertList() {
         const banner = document.getElementById('newOrderAlert');
-        const list = document.getElementById('newOrderAlertList');
+        const pill   = document.getElementById('newOrderAlertPill');
+        const list   = document.getElementById('newOrderAlertList');
+        const count  = pendingOrders.length;
 
-        if (currentAlertOrders.length === 0) {
-            dismissNewOrderAlert();
+        document.getElementById('newOrderAlertCount').textContent = count ? `(${count})` : '';
+        document.getElementById('newOrderAlertPillCount').textContent = count;
+
+        if (count === 0) {
+            banner.classList.add('hidden');
+            pill.classList.add('hidden');
+            list.innerHTML = '';
             return;
         }
+        banner.classList.toggle('hidden', alertMinimized);
+        pill.classList.toggle('hidden', !alertMinimized);
 
-        list.innerHTML = currentAlertOrders.map((o, i) => {
+        // 최신 주문이 맨 위 (서버가 이미 최신순으로 정렬해서 보냄)
+        list.innerHTML = pendingOrders.map(o => {
             const isOnline = o['주문 출처'] === 'Online';
+            const isNew = recentlyNewKeys.has(o.key);
             return `
-            <div class="new-order-item" style="cursor:pointer;" onclick="handleAlertItemClick(${i})">
-                <div class="name">${o['손님 이름'] || '(no name)'}</div>
-                <div class="meta">${o['상품 내용'] || ''}</div>
-                <div class="meta">${isOnline ? '🌐 Online' : '📞 Phone'} &nbsp;|&nbsp; ${o['총액'] ? '$' + o['총액'] : ''}</div>
-                <div class="meta">📅 ${formatDateMMDDYYYY(o['배달 일자']) || '-'}</div>
-                <div class="meta">📍 ${o['받는 사람 주소'] || '-'}</div>
-                <div class="meta" style="font-style:italic; color:#94a3b8;">${isOnline ? 'Click to send delivery confirmation email' : 'Click to dismiss'}</div>
-            </div>
-        `;
+            <div class="new-order-item${isNew ? ' is-new' : ''}">
+                <div class="name">${isNew ? '🆕 ' : ''}${escapeHtml(o['손님 이름']) || '(no name)'}</div>
+                <div class="meta">${escapeHtml(o['상품 내용'])}</div>
+                <div class="meta">${isOnline ? '🌐 Online' : '📞 Phone'} &nbsp;|&nbsp; ${o['총액'] ? '$' + escapeHtml(o['총액']) : ''}</div>
+                <div class="meta">📅 ${escapeHtml(formatDateMMDDYYYY(o['배달 일자'])) || '-'}</div>
+                <div class="meta">📍 ${o['받는 사람 이름'] ? escapeHtml(o['받는 사람 이름']) + ' · ' : ''}${escapeHtml(o['받는 사람 주소']) || '-'}</div>
+                <button type="button" class="confirm-btn" data-key="${escapeHtml(o.key)}" onclick="confirmDelivery(this.dataset.key, this)">✅ 배송 확인</button>
+            </div>`;
         }).join('');
-        banner.classList.remove('hidden');
     }
 
-    // ✅ Phone 주문 클릭 → 그냥 목록에서 제거 (해제)
-    // ✅ Online 주문 클릭 → 배송 확인 이메일 입력 모달 열기
-    function handleAlertItemClick(index) {
-        const order = currentAlertOrders[index];
+    // ✅ 배송 확인: 시트의 '특별 지시사항'에 "완료 시간 : 03:42 PM"을 저장하고 목록에서 지움
+    async function confirmDelivery(key, btn) {
+        const order = pendingOrders.find(o => o.key === key);
         if (!order) return;
-        if (order['주문 출처'] === 'Online') {
-            openDeliveryEmailModal(index);
-        } else {
-            removeAlertItem(index);
-        }
-    }
-
-    function removeAlertItem(index) {
-        currentAlertOrders.splice(index, 1);
-        renderNewOrderAlertList();
-    }
-
-    // ── 온라인 주문: 배송 확인 이메일 모달 ──────────────
-    let deliveryEmailOrderIndex = null;
-
-    function openDeliveryEmailModal(index) {
-        deliveryEmailOrderIndex = index;
-        document.getElementById('deliveryEmailInput').value = '';
-        // ✅ 배달 완료 직후 바로 쓰는 경우가 많으므로 현재 시각을 기본값으로 채워둠 (필요시 수정 가능)
-        const now = new Date();
-        const pad = n => String(n).padStart(2, '0');
-        const localNow = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-        document.getElementById('deliveryDateTimeInput').value = localNow;
-        document.getElementById('deliveryMessageInput').value = '';
-        document.getElementById('deliveryEmailError').classList.add('hidden');
-        document.getElementById('deliveryEmailModal').classList.add('open');
-    }
-
-    // ✅ 취소를 누르면 입력 없이 그냥 해당 주문 항목만 목록에서 사라짐 (이메일 발송 안 함)
-    function cancelDeliveryEmailModal() {
-        document.getElementById('deliveryEmailModal').classList.remove('open');
-        if (deliveryEmailOrderIndex !== null) {
-            removeAlertItem(deliveryEmailOrderIndex);
-            deliveryEmailOrderIndex = null;
-        }
-    }
-
-    async function submitDeliveryEmail() {
-        const email = document.getElementById('deliveryEmailInput').value.trim();
-        const deliveryDateTime = document.getElementById('deliveryDateTimeInput').value;
-        const message = document.getElementById('deliveryMessageInput').value.trim();
-        const errorEl = document.getElementById('deliveryEmailError');
-        errorEl.classList.add('hidden');
-
-        if (!email || !deliveryDateTime) {
-            errorEl.textContent = 'Please enter both email and delivery date/time.';
-            errorEl.classList.remove('hidden');
-            return;
-        }
-
-        // datetime-local 값을 보기 좋은 문자열로 변환 (mm-dd-yyyy h:mm AM/PM)
-        const dt = new Date(deliveryDateTime);
-        const formatted = isNaN(dt.getTime()) ? deliveryDateTime :
-            `${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}-${dt.getFullYear()} ` +
-            dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
         try {
-            const response = await fetch(GLENVIEWFLORIST_SCRIPT_URL, {
+            const response = await fetch(ALERTS_SCRIPT_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'sendDeliveryEmail', email: email, deliveryDateTime: formatted, message: message })
+                body: JSON.stringify({ action: 'confirmDelivery', key })
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const result = await response.json();
+            if (result.result !== 'success') throw new Error(result.message || 'Failed');
 
-            if (result.result === 'success') {
-                document.getElementById('deliveryEmailModal').classList.remove('open');
-                showMessage(`✅ Delivery confirmation sent to ${email}.`, 'bg-green-100 text-green-800');
-                if (deliveryEmailOrderIndex !== null) {
-                    removeAlertItem(deliveryEmailOrderIndex);
-                    deliveryEmailOrderIndex = null;
-                }
-            } else {
-                errorEl.textContent = result.message || 'Failed to send email.';
-                errorEl.classList.remove('hidden');
-            }
+            pendingOrders = pendingOrders.filter(o => o.key !== key);
+            recentlyNewKeys.delete(key);
+            renderNewOrderAlertList();
+            showMessage(`✅ 배송 확인 — ${order['손님 이름'] || ''} · 완료 시간 : ${result.time}`, 'bg-green-100 text-green-800');
         } catch (err) {
-            console.error(err);
-            errorEl.textContent = 'Failed to send email. Network or Apps Script error.';
-            errorEl.classList.remove('hidden');
+            console.error('confirmDelivery error:', err);
+            showMessage(`❌ 배송 확인 저장 실패: ${err.message}`, 'bg-red-100 text-red-800');
+            if (btn) { btn.disabled = false; btn.textContent = '✅ 배송 확인'; }
         }
     }
 
+    // 30초마다 시트에서 '배송 확인 안 된 주문'을 다시 불러옴.
+    // 처음 열 때는 소리 없이 목록만 보여주고, 그 뒤 새로 생긴 주문에만 소리/알림.
     async function pollNewOrders() {
         if (isPollingNewOrders) return; // ✅ 이전 요청이 아직 진행 중이면 이번 폴링은 건너뜀
         isPollingNewOrders = true;
         try {
-            const url = `${GOOGLE_SHEET_APPS_SCRIPT_URL}?action=checkNewOrders&since=${encodeURIComponent(lastKnownOrderTimestamp)}`;
-            const response = await fetch(url);
+            const response = await fetch(`${ALERTS_SCRIPT_URL}?action=getPendingOrders`);
             if (!response.ok) return;
             const result = await response.json();
-            if (result.result !== 'success') return;
+            if (result.result !== 'success' || !Array.isArray(result.orders)) return;
 
-            // ✅ lastKnownOrderTimestamp가 이미 설정된 이후(최초 조회가 아닐 때)에만 알림 표시
-            if (lastKnownOrderTimestamp && result.newOrders && result.newOrders.length > 0) {
-                showNewOrderAlert(result.newOrders);
+            const orders = result.orders;
+            const isFirstLoad = knownOrderKeys === null;
+            const newOnes = isFirstLoad ? [] : orders.filter(o => !knownOrderKeys.has(o.key));
+            if (isFirstLoad) knownOrderKeys = new Set();
+            orders.forEach(o => knownOrderKeys.add(o.key));
+            newOnes.forEach(o => recentlyNewKeys.add(o.key));
+            pendingOrders = orders;
 
+            if (newOnes.length > 0) {
+                alertMinimized = false; // 새 주문이 오면 최소화돼 있어도 다시 펼침
                 // ✅ Online/Phone 주문이 섞여 있으면 각각의 알림음을 모두 재생
-                const hasOnline = result.newOrders.some(o => o['주문 출처'] === 'Online');
-                const hasPhone  = result.newOrders.some(o => o['주문 출처'] !== 'Online');
-                if (hasOnline) playOnlineOrderSound();
-                if (hasPhone)  playPhoneOrderSound();
-
+                if (newOnes.some(o => o['주문 출처'] === 'Online')) playOnlineOrderSound();
+                if (newOnes.some(o => o['주문 출처'] !== 'Online')) playPhoneOrderSound();
                 if ('Notification' in window && Notification.permission === 'granted') {
                     new Notification('🔔 New Order — Glenview Florist', {
-                        body: result.newOrders.map(o => `${o['손님 이름']} — ${o['상품 내용']}`).join('\n')
+                        body: newOnes.map(o => `${o['손님 이름']} — ${o['상품 내용']}`).join('\n')
                     });
                 }
             }
-            if (result.latestTimestamp) lastKnownOrderTimestamp = result.latestTimestamp;
+            renderNewOrderAlertList();
         } catch (err) {
             console.error('pollNewOrders error:', err);
         } finally {
@@ -1401,7 +1345,6 @@
         }
     }
 
-    // ── 초기 로드 ─────────────────────────────────────
     window.onload = function() {
         orderDateInput.value    = todayStr();
         deliveryDateInput.value = todayStr();
