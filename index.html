@@ -270,6 +270,16 @@
             }
             #totalAmountDisplay { font-size: 13pt !important; }
         }
+    
+        /* ✅ 금액 줄(화면 전용, 인쇄 모양은 그대로): Type 칸을 좁게, 라벨은 한 줄로 두어 모든 입력칸이 같은 높이에 오도록 정렬 */
+        @media screen {
+            #amountGrid { align-items: end; }
+            #amountGrid label { white-space: nowrap; }
+            #orderType { width: 100%; }
+        }
+        @media screen and (min-width: 768px) {
+            #amountGrid { grid-template-columns: 0.7fr 1.25fr 1.1fr 1fr 1fr 1fr; }
+        }
     </style>
 </head>
 <body class="p-4 sm:p-8">
@@ -507,7 +517,7 @@
                 <div id="amountGrid" class="grid grid-cols-2 md:grid-cols-6 gap-4">
                     <div class="print-hidden">
                         <label for="orderType" class="block text-sm font-bold text-gray-700 mb-1">Type</label>
-                        <select id="orderType" name="Type" class="input-field" style="width:66%;">
+                        <select id="orderType" name="Type" class="input-field">
                             <option value="L" selected>Loc</option>
                             <option value="O">Out</option>
                         </select>
