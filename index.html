@@ -1265,6 +1265,30 @@
         renderNewOrderAlertList();
     }
 
+    // ✅ Return Customer 표시: 같은 이름의 주문이 시트에 2건 이상이면(지금 주문 포함) 재방문 손님으로 봄
+    //    기존 검색 기능(customerName)을 그대로 사용하므로 서버 수정이 필요 없음. 결과는 이름별로 한 번만 조회해 보관.
+    const returnCache = new Map();   // 이름 → true(재방문) / false(첫 주문) / 'pending'(조회 중)
+    function returnKey(n) { return String(n == null ? '' : n).trim().toLowerCase().replace(/\s+/g, ' '); }
+    async function lookupReturnCustomers() {
+        const names = [...new Set(pendingOrders.map(o => returnKey(o['손님 이름'])).filter(k => k && !returnCache.has(k)))];
+        if (!names.length) return;
+        names.forEach(k => returnCache.set(k, 'pending'));
+        let found = false;
+        await Promise.all(names.map(async k => {
+            try {
+                const res = await fetch(`${GOOGLE_SHEET_APPS_SCRIPT_URL}?customerName=${encodeURIComponent(k)}`);
+                const r = await res.json();
+                const n = (r.result === 'success' && Array.isArray(r.data))
+                    ? r.data.filter(x => returnKey(x['손님 이름']) === k).length : 0;   // 이름이 정확히 같은 주문만 셈
+                returnCache.set(k, n >= 2);
+                if (n >= 2) found = true;
+            } catch (e) {
+                returnCache.delete(k);   // 조회 실패 → 다음 갱신 때 다시 시도
+            }
+        }));
+        if (found) renderNewOrderAlertList();
+    }
+
     function renderNewOrderAlertList() {
         const banner = document.getElementById('newOrderAlert');
         const pill   = document.getElementById('newOrderAlertPill');
@@ -1289,7 +1313,7 @@
             const isNew = recentlyNewKeys.has(o.key);
             return `
             <div class="new-order-item${isNew ? ' is-new' : ''}">
-                <div class="name">${isNew ? '🆕 ' : ''}${escapeHtml(o['손님 이름']) || '(no name)'}</div>
+                <div class="name" style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>${isNew ? '🆕 ' : ''}${escapeHtml(o['손님 이름']) || '(no name)'}</span>${returnCache.get(returnKey(o['손님 이름'])) === true ? '<span style="color:#dc2626; font-weight:800; font-size:0.72rem; white-space:nowrap;">Return Customer</span>' : ''}</div>
                 <div class="meta">${escapeHtml(o['상품 내용'])}</div>
                 <div class="meta">${isOnline ? '🌐 Online' : '📞 Phone'} &nbsp;|&nbsp; ${o['총액'] ? '$' + escapeHtml(o['총액']) : ''}</div>
                 <div class="meta">📅 ${escapeHtml(formatDateMMDDYYYY(o['배달 일자'])) || '-'}</div>
@@ -1297,6 +1321,7 @@
                 <button type="button" class="confirm-btn" data-key="${escapeHtml(o.key)}" onclick="confirmDelivery(this.dataset.key, this)">Confirm</button>
             </div>`;
         }).join('');
+        lookupReturnCustomers();   // 재방문 손님 확인 (결과가 오면 알림창을 다시 그림)
     }
 
     // ✅ 배송 확인: 시트의 '특별 지시사항'에 "Delivered : 03:42 PM"을 저장하고 목록에서 지움
